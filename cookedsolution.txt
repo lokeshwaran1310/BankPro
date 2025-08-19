@@ -1,0 +1,95 @@
+# DEBUGGING CHALLENGE - COOKED SOLUTION
+
+## BUGGY CODE:
+```java
+@Transactional
+public void transferMoney(String fromAccount, String toAccount, double amount) {
+    Account sender = accountRepository.findByAccountNumber(fromAccount);
+    Account receiver = accountRepository.findByAccountNumber(toAccount);
+
+    if(sender.getBalance() < amount) {
+        throw new RuntimeException("Insufficient funds");
+    }
+
+    sender.setBalance(sender.getBalance() - amount);
+    receiver.setBalance(receiver.getBalance() + amount);
+}
+```
+
+## ISSUES IDENTIFIED:
+
+1. **Null Pointer Exception Risk**
+   - Problem: No null checks for sender/receiver accounts
+   - Impact: NPE if account numbers don't exist
+
+2. **Missing Data Persistence**
+   - Problem: Balance changes not saved to database
+   - Impact: Changes lost after transaction
+
+3. **Poor Exception Handling**
+   - Problem: Generic RuntimeException used
+   - Impact: Poor error messaging and HTTP status codes
+
+4. **Missing Input Validation**
+   - Problem: No validation for amount, account numbers
+   - Impact: Invalid transfers possible
+
+5. **Same Account Transfer**
+   - Problem: No check for self-transfer
+   - Impact: Unnecessary processing
+
+## FIXED CODE:
+```java
+@Transactional
+public TransferResponseDto transferMoney(String fromAccount, String toAccount, double amount) {
+    // Input validation
+    if(amount <= 0) {
+        throw new IllegalArgumentException("Transfer amount must be positive");
+    }
+    
+    if(fromAccount.equals(toAccount)) {
+        throw new IllegalArgumentException("Cannot transfer to same account");
+    }
+    
+    // Find accounts with null checks
+    Account sender = accountRepository.findByAccountNumber(fromAccount);
+    if(sender == null) {
+        throw new EntityNotFoundException("Sender account not found: " + fromAccount);
+    }
+    
+    Account receiver = accountRepository.findByAccountNumber(toAccount);
+    if(receiver == null) {
+        throw new EntityNotFoundException("Receiver account not found: " + toAccount);
+    }
+    
+    // Balance validation
+    if(sender.getBalance() < amount) {
+        throw new InsufficientBalanceException("Insufficient funds. Available: " + sender.getBalance());
+    }
+    
+    // Perform transfer
+    sender.setBalance(sender.getBalance() - amount);
+    receiver.setBalance(receiver.getBalance() + amount);
+    
+    // Save changes to database
+    accountRepository.save(sender);
+    accountRepository.save(receiver);
+    
+    // Create transaction records
+    createTransactionRecord(sender.getId(), amount, "Debit");
+    createTransactionRecord(receiver.getId(), amount, "Credit");
+    
+    return new TransferResponseDto("Transfer successful", amount, fromAccount, toAccount);
+}
+
+private void createTransactionRecord(Long accountId, double amount, String type) {
+    Transaction transaction = new Transaction();
+    transaction.setAccountId(accountId);
+    transaction.setAmount(amount);
+    transaction.setTransactionType(type);
+    transaction.setTransactionDate(LocalDate.now());
+    transactionRepository.save(transaction);
+}
+```
+
+

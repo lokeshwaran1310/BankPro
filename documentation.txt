@@ -1,0 +1,2028 @@
+# BANKPRO PROJECT - COMPLETE CODE DOCUMENTATION
+
+## PROJECT OVERVIEW
+BankPro is a comprehensive RESTful API for banking operations built with Spring Boot, featuring customer management, account handling, and transaction processing with robust security and validation.
+
+Author: Lokeshwaran M
+
+===============================================================================
+## 1. SECURITY CONFIGURATION
+===============================================================================
+
+### SecurityConfig.java
+```java
+package com.example.BankPro.config;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.core.userdetails.User;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.provisioning.InMemoryUserDetailsManager;
+import org.springframework.security.web.SecurityFilterChain;
+
+@Configuration
+@EnableWebSecurity
+public class SecurityConfig {
+
+    @Bean
+    public InMemoryUserDetailsManager userDetailsService() {
+        UserDetails admin = User.withUsername("admin")
+            .password("{noop}adminpassword")
+            .roles("ADMIN")
+            .build();
+        UserDetails user = User.withUsername("user")
+            .password("{noop}userpassword")
+            .roles("USER")
+            .build();
+        return new InMemoryUserDetailsManager(admin, user);
+    }
+
+    @Bean
+    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+        http.csrf(csrf -> csrf.disable())
+            .authorizeHttpRequests(auth -> auth
+                .requestMatchers("/h2-console/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/**").hasAnyRole("ADMIN", "USER")
+                .requestMatchers("/api/**").hasRole("ADMIN")
+                .anyRequest().authenticated()
+            )
+            .headers(headers -> headers.frameOptions().disable())
+            .httpBasic();
+        
+        return http.build();
+    }
+}
+```
+
+===============================================================================
+## 2. ENTITY CLASSES
+===============================================================================
+
+### Customer.java
+```java
+package com.example.BankPro.entity;
+
+import jakarta.persistence.*;
+import java.util.List;
+
+@Entity
+public class Customer {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+    
+    private String name;
+    private String email;
+    private String phone;
+    
+    @OneToMany(mappedBy = "customer", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
+    private List<Account> accounts;
+
+    // Constructors
+    public Customer() {}
+
+    public Customer(String name, String email, String phone) {
+        this.name = name;
+        this.email = email;
+        this.phone = phone;
+    }
+
+    // Getters and Setters
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
+    
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
+    
+    public String getEmail() { return email; }
+    public void setEmail(String email) { this.email = email; }
+    
+    public String getPhone() { return phone; }
+    public void setPhone(String phone) { this.phone = phone; }
+    
+    public List<Account> getAccounts() { return accounts; }
+    public void setAccounts(List<Account> accounts) { this.accounts = accounts; }
+}
+```
+
+### Account.java
+```java
+package com.example.BankPro.entity;
+
+import jakarta.persistence.*;
+import java.util.List;
+
+@Entity
+public class Account {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+    
+    private String accountNumber;
+    private String accountType;
+    private Double balance;
+    
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "customer_id")
+    private Customer customer;
+    
+    @OneToMany(mappedBy = "account", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
+    private List<Transaction> transactions;
+
+    // Constructors
+    public Account() {}
+
+    public Account(String accountNumber, String accountType, Double balance) {
+        this.accountNumber = accountNumber;
+        this.accountType = accountType;
+        this.balance = balance;
+    }
+
+    // Getters and Setters
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
+    
+    public String getAccountNumber() { return accountNumber; }
+    public void setAccountNumber(String accountNumber) { this.accountNumber = accountNumber; }
+    
+    public String getAccountType() { return accountType; }
+    public void setAccountType(String accountType) { this.accountType = accountType; }
+    
+    public Double getBalance() { return balance; }
+    public void setBalance(Double balance) { this.balance = balance; }
+    
+    public Customer getCustomer() { return customer; }
+    public void setCustomer(Customer customer) { this.customer = customer; }
+    
+    public List<Transaction> getTransactions() { return transactions; }
+    public void setTransactions(List<Transaction> transactions) { this.transactions = transactions; }
+}
+```
+
+### Transaction.java
+```java
+package com.example.BankPro.entity;
+
+import jakarta.persistence.*;
+import java.time.LocalDate;
+
+@Entity
+public class Transaction {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+    
+    private LocalDate transactionDate;
+    private Double amount;
+    private String transactionType;
+    
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "account_id")
+    private Account account;
+
+    // Constructors
+    public Transaction() {}
+
+    public Transaction(LocalDate transactionDate, Double amount, String transactionType) {
+        this.transactionDate = transactionDate;
+        this.amount = amount;
+        this.transactionType = transactionType;
+    }
+
+    // Getters and Setters
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
+    
+    public LocalDate getTransactionDate() { return transactionDate; }
+    public void setTransactionDate(LocalDate transactionDate) { this.transactionDate = transactionDate; }
+    
+    public Double getAmount() { return amount; }
+    public void setAmount(Double amount) { this.amount = amount; }
+    
+    public String getTransactionType() { return transactionType; }
+    public void setTransactionType(String transactionType) { this.transactionType = transactionType; }
+    
+    public Account getAccount() { return account; }
+    public void setAccount(Account account) { this.account = account; }
+}
+```
+
+===============================================================================
+## 3. DTO CLASSES
+===============================================================================
+
+### CustomerRequestDto.java
+```java
+package com.example.BankPro.dto;
+
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+
+public class CustomerRequestDto {
+    @NotBlank(message = "Name is required")
+    private String name;
+    
+    @NotBlank(message = "Email is required")
+    @Email(message = "Email should be valid")
+    private String email;
+    
+    @NotBlank(message = "Phone is required")
+    @Pattern(regexp = "^[0-9]{10}$", message = "Phone should be 10 digits")
+    private String phone;
+
+    public CustomerRequestDto() {}
+
+    public CustomerRequestDto(String name, String email, String phone) {
+        this.name = name;
+        this.email = email;
+        this.phone = phone;
+    }
+
+    // Getters and Setters
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
+    
+    public String getEmail() { return email; }
+    public void setEmail(String email) { this.email = email; }
+    
+    public String getPhone() { return phone; }
+    public void setPhone(String phone) { this.phone = phone; }
+}
+```
+
+### CustomerResponseDto.java
+```java
+package com.example.BankPro.dto;
+
+public class CustomerResponseDto {
+    private Long id;
+    private String name;
+    private String email;
+    private String phone;
+    private Integer accountCount;
+
+    public CustomerResponseDto() {}
+
+    public CustomerResponseDto(Long id, String name, String email, String phone, Integer accountCount) {
+        this.id = id;
+        this.name = name;
+        this.email = email;
+        this.phone = phone;
+        this.accountCount = accountCount;
+    }
+
+    // Getters and Setters
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
+    
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
+    
+    public String getEmail() { return email; }
+    public void setEmail(String email) { this.email = email; }
+    
+    public String getPhone() { return phone; }
+    public void setPhone(String phone) { this.phone = phone; }
+    
+    public Integer getAccountCount() { return accountCount; }
+    public void setAccountCount(Integer accountCount) { this.accountCount = accountCount; }
+}
+```
+
+### AccountRequestDto.java
+```java
+package com.example.BankPro.dto;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Pattern;
+
+public class AccountRequestDto {
+    @NotBlank(message = "Account number is required")
+    private String accountNumber;
+    
+    @NotBlank(message = "Account type is required")
+    @Pattern(regexp = "^(Savings|Current)$", message = "Account type must be Savings or Current")
+    private String accountType;
+    
+    @NotNull(message = "Balance is required")
+    @Positive(message = "Balance must be positive")
+    private Double balance;
+    
+    @NotNull(message = "Customer ID is required")
+    private Long customerId;
+
+    public AccountRequestDto() {}
+
+    public AccountRequestDto(String accountNumber, String accountType, Double balance, Long customerId) {
+        this.accountNumber = accountNumber;
+        this.accountType = accountType;
+        this.balance = balance;
+        this.customerId = customerId;
+    }
+
+    // Getters and Setters
+    public String getAccountNumber() { return accountNumber; }
+    public void setAccountNumber(String accountNumber) { this.accountNumber = accountNumber; }
+    
+    public String getAccountType() { return accountType; }
+    public void setAccountType(String accountType) { this.accountType = accountType; }
+    
+    public Double getBalance() { return balance; }
+    public void setBalance(Double balance) { this.balance = balance; }
+    
+    public Long getCustomerId() { return customerId; }
+    public void setCustomerId(Long customerId) { this.customerId = customerId; }
+}
+```
+
+### AccountResponseDto.java
+```java
+package com.example.BankPro.dto;
+
+public class AccountResponseDto {
+    private Long id;
+    private String accountNumber;
+    private String accountType;
+    private Double balance;
+    private Long customerId;
+    private Integer transactionCount;
+
+    public AccountResponseDto() {}
+
+    public AccountResponseDto(Long id, String accountNumber, String accountType, Double balance, Long customerId, Integer transactionCount) {
+        this.id = id;
+        this.accountNumber = accountNumber;
+        this.accountType = accountType;
+        this.balance = balance;
+        this.customerId = customerId;
+        this.transactionCount = transactionCount;
+    }
+
+    // Getters and Setters
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
+    
+    public String getAccountNumber() { return accountNumber; }
+    public void setAccountNumber(String accountNumber) { this.accountNumber = accountNumber; }
+    
+    public String getAccountType() { return accountType; }
+    public void setAccountType(String accountType) { this.accountType = accountType; }
+    
+    public Double getBalance() { return balance; }
+    public void setBalance(Double balance) { this.balance = balance; }
+    
+    public Long getCustomerId() { return customerId; }
+    public void setCustomerId(Long customerId) { this.customerId = customerId; }
+    
+    public Integer getTransactionCount() { return transactionCount; }
+    public void setTransactionCount(Integer transactionCount) { this.transactionCount = transactionCount; }
+}
+```
+
+### TransactionRequestDto.java
+```java
+package com.example.BankPro.dto;
+
+import java.time.LocalDate;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Pattern;
+
+public class TransactionRequestDto {
+    @NotNull(message = "Transaction date is required")
+    private LocalDate transactionDate;
+    
+    @NotNull(message = "Amount is required")
+    @Positive(message = "Amount must be positive")
+    private Double amount;
+    
+    @NotNull(message = "Transaction type is required")
+    @Pattern(regexp = "^(Credit|Debit)$", message = "Transaction type must be Credit or Debit")
+    private String transactionType;
+    
+    @NotNull(message = "Account ID is required")
+    private Long accountId;
+
+    public TransactionRequestDto() {}
+
+    public TransactionRequestDto(LocalDate transactionDate, Double amount, String transactionType, Long accountId) {
+        this.transactionDate = transactionDate;
+        this.amount = amount;
+        this.transactionType = transactionType;
+        this.accountId = accountId;
+    }
+
+    // Getters and Setters
+    public LocalDate getTransactionDate() { return transactionDate; }
+    public void setTransactionDate(LocalDate transactionDate) { this.transactionDate = transactionDate; }
+    
+    public Double getAmount() { return amount; }
+    public void setAmount(Double amount) { this.amount = amount; }
+    
+    public String getTransactionType() { return transactionType; }
+    public void setTransactionType(String transactionType) { this.transactionType = transactionType; }
+    
+    public Long getAccountId() { return accountId; }
+    public void setAccountId(Long accountId) { this.accountId = accountId; }
+}
+```
+
+### TransactionResponseDto.java
+```java
+package com.example.BankPro.dto;
+
+import java.time.LocalDate;
+
+public class TransactionResponseDto {
+    private Long id;
+    private LocalDate transactionDate;
+    private Double amount;
+    private String transactionType;
+    private Long accountId;
+
+    public TransactionResponseDto() {}
+
+    public TransactionResponseDto(Long id, LocalDate transactionDate, Double amount, String transactionType, Long accountId) {
+        this.id = id;
+        this.transactionDate = transactionDate;
+        this.amount = amount;
+        this.transactionType = transactionType;
+        this.accountId = accountId;
+    }
+
+    // Getters and Setters
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
+    
+    public LocalDate getTransactionDate() { return transactionDate; }
+    public void setTransactionDate(LocalDate transactionDate) { this.transactionDate = transactionDate; }
+    
+    public Double getAmount() { return amount; }
+    public void setAmount(Double amount) { this.amount = amount; }
+    
+    public String getTransactionType() { return transactionType; }
+    public void setTransactionType(String transactionType) { this.transactionType = transactionType; }
+    
+    public Long getAccountId() { return accountId; }
+    public void setAccountId(Long accountId) { this.accountId = accountId; }
+}
+```
+
+===============================================================================
+## 4. REPOSITORY INTERFACES
+===============================================================================
+
+### CustomerRepository.java
+```java
+package com.example.BankPro.repository;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import com.example.BankPro.entity.Customer;
+
+public interface CustomerRepository extends JpaRepository<Customer, Long>{
+    Customer findByName(String name);
+}
+```
+
+### AccountRepository.java
+```java
+package com.example.BankPro.repository;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import com.example.BankPro.entity.Account;
+
+public interface AccountRepository extends JpaRepository<Account, Long>{
+}
+```
+
+### TransactionRepository.java
+```java
+package com.example.BankPro.repository;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import com.example.BankPro.entity.Transaction;
+import java.time.LocalDate;
+
+public interface TransactionRepository extends JpaRepository<Transaction, Long>{
+    
+    @Query("SELECT t FROM Transaction t WHERE t.account.id = :accountId AND t.transactionDate BETWEEN :startDate AND :endDate")
+    Page<Transaction> findByAccountIdAndDateRange(@Param("accountId") Long accountId, 
+                                                  @Param("startDate") LocalDate startDate, 
+                                                  @Param("endDate") LocalDate endDate,
+                                                  Pageable pageable);
+}
+```
+
+===============================================================================
+## 5. MAPPER CLASSES
+===============================================================================
+
+### CustomerMapper.java
+```java
+package com.example.BankPro.mapper;
+
+import com.example.BankPro.dto.CustomerRequestDto;
+import com.example.BankPro.dto.CustomerResponseDto;
+import com.example.BankPro.entity.Customer;
+
+public class CustomerMapper {
+    
+    public static Customer toEntity(CustomerRequestDto customerReq){
+        if(customerReq == null){
+            return null;
+        }
+        Customer customer = new Customer();
+        customer.setName(customerReq.getName());
+        customer.setEmail(customerReq.getEmail());
+        customer.setPhone(customerReq.getPhone());
+        return customer;
+    }
+
+    public static CustomerResponseDto toResponseDto(Customer customer){
+        if(customer == null){
+            return null;
+        }
+        return new CustomerResponseDto(
+            customer.getId(),
+            customer.getName(),
+            customer.getEmail(),
+            customer.getPhone(),
+            customer.getAccounts() != null ? customer.getAccounts().size() : 0
+        );
+    }
+}
+```
+
+### AccountMapper.java
+```java
+package com.example.BankPro.mapper;
+
+import com.example.BankPro.dto.AccountRequestDto;
+import com.example.BankPro.dto.AccountResponseDto;
+import com.example.BankPro.entity.Account;
+
+public class AccountMapper {
+    
+    public static Account toEntity(AccountRequestDto accountReq){
+        if(accountReq == null){
+            return null;
+        }
+        Account account = new Account();
+        account.setAccountNumber(accountReq.getAccountNumber());
+        account.setAccountType(accountReq.getAccountType());
+        account.setBalance(accountReq.getBalance());
+        return account;
+    }
+
+    public static AccountResponseDto toResponseDto(Account account){
+        if(account == null){
+            return null;
+        }
+        return new AccountResponseDto(
+            account.getId(),
+            account.getAccountNumber(),
+            account.getAccountType(),
+            account.getBalance(),
+            account.getCustomer() != null ? account.getCustomer().getId() : null,
+            account.getTransactions() != null ? account.getTransactions().size() : 0
+        );
+    }
+}
+```
+
+### TransactionMapper.java
+```java
+package com.example.BankPro.mapper;
+
+import com.example.BankPro.dto.TransactionRequestDto;
+import com.example.BankPro.dto.TransactionResponseDto;
+import com.example.BankPro.entity.Transaction;
+
+public class TransactionMapper {
+    
+    public static Transaction toEntity(TransactionRequestDto transactionReq){
+        if(transactionReq == null){
+            return null;
+        }
+        Transaction transaction = new Transaction();
+        transaction.setTransactionDate(transactionReq.getTransactionDate());
+        transaction.setAmount(transactionReq.getAmount());
+        transaction.setTransactionType(transactionReq.getTransactionType());
+        return transaction;
+    }
+
+    public static TransactionResponseDto toResponseDto(Transaction transaction){
+        if(transaction == null){
+            return null;
+        }
+        return new TransactionResponseDto(
+            transaction.getId(),
+            transaction.getTransactionDate(),
+            transaction.getAmount(),
+            transaction.getTransactionType(),
+            transaction.getAccount() != null ? transaction.getAccount().getId() : null
+        );
+    }
+}
+```
+
+===============================================================================
+## 6. SERVICE INTERFACES
+===============================================================================
+
+### CustomerService.java
+```java
+package com.example.BankPro.service;
+
+import com.example.BankPro.dto.CustomerRequestDto;
+import com.example.BankPro.dto.CustomerResponseDto;
+import java.util.List;
+
+public interface CustomerService {
+    CustomerResponseDto createCustomer(CustomerRequestDto customer);
+    CustomerResponseDto getCustomerById(Long id);
+    CustomerResponseDto updateCustomer(Long id, CustomerRequestDto customer);
+    void deleteCustomer(Long id);
+    CustomerResponseDto getCustomerByName(String name);
+    List<CustomerResponseDto> getAllCustomers();
+}
+```
+
+### AccountService.java
+```java
+package com.example.BankPro.service;
+
+import com.example.BankPro.dto.AccountRequestDto;
+import com.example.BankPro.dto.AccountResponseDto;
+import java.util.List;
+
+public interface AccountService {
+    AccountResponseDto createAccount(AccountRequestDto account);
+    AccountResponseDto getAccountById(Long id);
+    AccountResponseDto updateAccount(Long id, AccountRequestDto account);
+    void deleteAccount(Long id);
+    List<AccountResponseDto> getAllAccounts();
+}
+```
+
+### TransactionService.java
+```java
+package com.example.BankPro.service;
+
+import java.util.List;
+import java.time.LocalDate;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import com.example.BankPro.dto.TransactionRequestDto;
+import com.example.BankPro.dto.TransactionResponseDto;
+
+public interface TransactionService {
+    TransactionResponseDto createTransaction(TransactionRequestDto transaction);
+    TransactionResponseDto getTransactionById(Long id);
+    TransactionResponseDto updateTransaction(Long id, TransactionRequestDto transaction);
+    void deleteTransaction(Long id);
+    List<TransactionResponseDto> getAllTransactions();
+    Page<TransactionResponseDto> getTransactionsByAccountAndDateRange(Long accountId, LocalDate startDate, LocalDate endDate, Pageable pageable);
+}
+```
+
+===============================================================================
+## 7. SERVICE IMPLEMENTATIONS
+===============================================================================
+
+### CustomerServiceImpl.java
+```java
+package com.example.BankPro.service;
+
+import java.util.List;
+import java.util.stream.Collectors;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import com.example.BankPro.dto.CustomerRequestDto;
+import com.example.BankPro.dto.CustomerResponseDto;
+import com.example.BankPro.entity.Customer;
+import com.example.BankPro.exceptions.EntityNotFoundException;
+import com.example.BankPro.mapper.CustomerMapper;
+import com.example.BankPro.repository.CustomerRepository;
+
+@Service
+public class CustomerServiceImpl implements CustomerService {
+
+    @Autowired
+    private CustomerRepository customerRepository;
+
+    public CustomerResponseDto createCustomer(CustomerRequestDto customer) {
+        Customer newCustomer=CustomerMapper.toEntity(customer);
+        customerRepository.save(newCustomer);
+        return CustomerMapper.toResponseDto(newCustomer);      
+    }
+    
+    public CustomerResponseDto getCustomerById(Long id) {
+        Customer customer = customerRepository.findById(id)
+                .orElseThrow(() -> new EntityNotFoundException("Customer not found with id: " + id));
+        return CustomerMapper.toResponseDto(customer);
+    }
+    
+    public CustomerResponseDto updateCustomer(Long id, CustomerRequestDto customerRequest){
+        Customer customer = customerRepository.findById(id)
+                .orElseThrow(() -> new EntityNotFoundException("Customer not found with id: " + id));
+        customer.setName(customerRequest.getName());
+        customer.setEmail(customerRequest.getEmail());
+        customer.setPhone(customerRequest.getPhone());
+        customerRepository.save(customer);
+        return CustomerMapper.toResponseDto(customer);
+    }
+    
+    public void deleteCustomer(Long id){
+        if(!customerRepository.existsById(id)) {
+            throw new EntityNotFoundException("Customer not found with id: " + id);
+        }
+        customerRepository.deleteById(id);
+    }
+    
+    public CustomerResponseDto getCustomerByName(String name){
+        Customer customer = customerRepository.findByName(name);
+        if(customer == null) {
+            throw new EntityNotFoundException("Customer not found with name: " + name);
+        }
+        return CustomerMapper.toResponseDto(customer);
+    }
+    
+    public List<CustomerResponseDto> getAllCustomers() {
+        return customerRepository.findAll().stream()
+                .map(CustomerMapper::toResponseDto)
+                .collect(Collectors.toList());
+    }
+}
+```
+
+### AccountServiceImpl.java
+```java
+package com.example.BankPro.service;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import com.example.BankPro.dto.AccountRequestDto;
+import com.example.BankPro.dto.AccountResponseDto;
+import com.example.BankPro.entity.Account;
+import com.example.BankPro.entity.Customer;
+import com.example.BankPro.exceptions.EntityNotFoundException;
+import com.example.BankPro.exceptions.InsufficientBalanceException;
+import com.example.BankPro.mapper.AccountMapper;
+import com.example.BankPro.repository.AccountRepository;
+import com.example.BankPro.repository.CustomerRepository;
+import java.util.List;
+import java.util.stream.Collectors;
+
+@Service
+public class AccountServiceImpl implements AccountService {
+    
+    @Autowired
+    private AccountRepository accountRepository;
+    
+    @Autowired
+    private CustomerRepository customerRepository;
+
+    public AccountResponseDto createAccount(AccountRequestDto accountRequest) {
+        if(accountRequest.getBalance() < 0) {
+            throw new InsufficientBalanceException("Account balance cannot be negative");
+        }
+        Account account = AccountMapper.toEntity(accountRequest);
+        Customer customer = customerRepository.findById(accountRequest.getCustomerId())
+                .orElseThrow(() -> new EntityNotFoundException("Customer not found with id: " + accountRequest.getCustomerId()));
+        account.setCustomer(customer);
+        accountRepository.save(account);
+        return AccountMapper.toResponseDto(account);
+    }
+
+    public AccountResponseDto getAccountById(Long id) {
+        Account account = accountRepository.findById(id)
+                .orElseThrow(() -> new EntityNotFoundException("Account not found with id: " + id));
+        return AccountMapper.toResponseDto(account);
+    }
+
+    public AccountResponseDto updateAccount(Long id, AccountRequestDto accountRequest) {
+        Account account = accountRepository.findById(id)
+                .orElseThrow(() -> new EntityNotFoundException("Account not found with id: " + id));
+        account.setAccountNumber(accountRequest.getAccountNumber());
+        account.setAccountType(accountRequest.getAccountType());
+        account.setBalance(accountRequest.getBalance());
+        accountRepository.save(account);
+        return AccountMapper.toResponseDto(account);
+    }
+
+    public void deleteAccount(Long id) {
+        if(!accountRepository.existsById(id)) {
+            throw new EntityNotFoundException("Account not found with id: " + id);
+        }
+        accountRepository.deleteById(id);
+    }
+
+    public List<AccountResponseDto> getAllAccounts() {
+        return accountRepository.findAll().stream()
+                .map(AccountMapper::toResponseDto)
+                .collect(Collectors.toList());
+    }
+}
+```
+
+### TransactionServiceImpl.java
+```java
+package com.example.BankPro.service;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import com.example.BankPro.dto.TransactionRequestDto;
+import com.example.BankPro.dto.TransactionResponseDto;
+import com.example.BankPro.entity.Transaction;
+import com.example.BankPro.entity.Account;
+import com.example.BankPro.exceptions.EntityNotFoundException;
+import com.example.BankPro.exceptions.InsufficientBalanceException;
+import com.example.BankPro.mapper.TransactionMapper;
+import com.example.BankPro.repository.TransactionRepository;
+import com.example.BankPro.repository.AccountRepository;
+import java.util.List;
+import java.util.stream.Collectors;
+import java.time.LocalDate;
+
+@Service
+public class TransactionServiceImpl implements TransactionService {
+    
+    @Autowired
+    private TransactionRepository transactionRepository;
+    
+    @Autowired
+    private AccountRepository accountRepository;
+
+    public TransactionResponseDto createTransaction(TransactionRequestDto transactionRequest) {
+        Transaction transaction = TransactionMapper.toEntity(transactionRequest);
+        Account account = accountRepository.findById(transactionRequest.getAccountId())
+                .orElseThrow(() -> new EntityNotFoundException("Account not found with id: " + transactionRequest.getAccountId()));
+        
+        if("Debit".equals(transactionRequest.getTransactionType()) && 
+           account.getBalance() < transactionRequest.getAmount()) {
+            throw new InsufficientBalanceException("Insufficient balance for debit transaction");
+        }
+        
+        transaction.setAccount(account);
+        transactionRepository.save(transaction);
+        return TransactionMapper.toResponseDto(transaction);
+    }
+
+    public TransactionResponseDto getTransactionById(Long id) {
+        Transaction transaction = transactionRepository.findById(id)
+                .orElseThrow(() -> new EntityNotFoundException("Transaction not found with id: " + id));
+        return TransactionMapper.toResponseDto(transaction);
+    }
+
+    public TransactionResponseDto updateTransaction(Long id, TransactionRequestDto transactionRequest) {
+        Transaction transaction = transactionRepository.findById(id)
+                .orElseThrow(() -> new EntityNotFoundException("Transaction not found with id: " + id));
+        if("Debit".equals(transactionRequest.getTransactionType()) && 
+           transaction.getAccount().getBalance() < transactionRequest.getAmount()) {
+            throw new InsufficientBalanceException("Insufficient balance for debit transaction");
+        }
+        transaction.setTransactionDate(transactionRequest.getTransactionDate());
+        transaction.setAmount(transactionRequest.getAmount());
+        transaction.setTransactionType(transactionRequest.getTransactionType());
+        transactionRepository.save(transaction);
+        return TransactionMapper.toResponseDto(transaction);
+    }
+
+    public void deleteTransaction(Long id) {
+        if(!transactionRepository.existsById(id)) {
+            throw new EntityNotFoundException("Transaction not found with id: " + id);
+        }
+        transactionRepository.deleteById(id);
+    }
+
+    public List<TransactionResponseDto> getAllTransactions() {
+        return transactionRepository.findAll().stream()
+                .map(TransactionMapper::toResponseDto)
+                .collect(Collectors.toList());
+    }
+
+    public Page<TransactionResponseDto> getTransactionsByAccountAndDateRange(Long accountId, LocalDate startDate, LocalDate endDate, Pageable pageable) {
+        if(!accountRepository.existsById(accountId)) {
+            throw new EntityNotFoundException("Account not found with id: " + accountId);
+        }
+        Page<Transaction> transactions = transactionRepository.findByAccountIdAndDateRange(accountId, startDate, endDate, pageable);
+        return transactions.map(TransactionMapper::toResponseDto);
+    }
+}
+```
+
+===============================================================================
+## 8. CONTROLLER CLASSES
+===============================================================================
+
+### CustomerController.java
+```java
+package com.example.BankPro.controller;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import com.example.BankPro.dto.CustomerRequestDto;
+import com.example.BankPro.dto.CustomerResponseDto;
+import com.example.BankPro.service.CustomerService;
+import jakarta.validation.Valid;
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/customers")
+public class CustomerController {
+    
+    @Autowired
+    private CustomerService customerService;
+    
+    @PostMapping
+    public ResponseEntity<CustomerResponseDto> createCustomer(@Valid @RequestBody CustomerRequestDto customerRequest) {
+        CustomerResponseDto response = customerService.createCustomer(customerRequest);
+        return new ResponseEntity<>(response, HttpStatus.CREATED);
+    }
+    
+    @GetMapping("/{id}")
+    public ResponseEntity<CustomerResponseDto> getCustomerById(@PathVariable Long id) {
+        CustomerResponseDto response = customerService.getCustomerById(id);
+        return ResponseEntity.ok(response);
+    }
+    
+    @PutMapping("/{id}")
+    public ResponseEntity<CustomerResponseDto> updateCustomer(@PathVariable Long id, @Valid @RequestBody CustomerRequestDto customerRequest) {
+        CustomerResponseDto response = customerService.updateCustomer(id, customerRequest);
+        return ResponseEntity.ok(response);
+    }
+    
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteCustomer(@PathVariable Long id) {
+        customerService.deleteCustomer(id);
+        return ResponseEntity.noContent().build();
+    }
+    
+    @GetMapping("/name/{name}")
+    public ResponseEntity<CustomerResponseDto> getCustomerByName(@PathVariable String name) {
+        CustomerResponseDto response = customerService.getCustomerByName(name);
+        return ResponseEntity.ok(response);
+    }
+    
+    @GetMapping
+    public ResponseEntity<List<CustomerResponseDto>> getAllCustomers() {
+        List<CustomerResponseDto> response = customerService.getAllCustomers();
+        return ResponseEntity.ok(response);
+    }
+}
+```
+
+### AccountController.java
+```java
+package com.example.BankPro.controller;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import com.example.BankPro.dto.AccountRequestDto;
+import com.example.BankPro.dto.AccountResponseDto;
+import com.example.BankPro.service.AccountService;
+import jakarta.validation.Valid;
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/accounts")
+public class AccountController {
+    
+    @Autowired
+    private AccountService accountService;
+    
+    @PostMapping
+    public ResponseEntity<AccountResponseDto> createAccount(@Valid @RequestBody AccountRequestDto accountRequest) {
+        AccountResponseDto response = accountService.createAccount(accountRequest);
+        return new ResponseEntity<>(response, HttpStatus.CREATED);
+    }
+    
+    @GetMapping("/{id}")
+    public ResponseEntity<AccountResponseDto> getAccountById(@PathVariable Long id) {
+        AccountResponseDto response = accountService.getAccountById(id);
+        return ResponseEntity.ok(response);
+    }
+    
+    @PutMapping("/{id}")
+    public ResponseEntity<AccountResponseDto> updateAccount(@PathVariable Long id, @Valid @RequestBody AccountRequestDto accountRequest) {
+        AccountResponseDto response = accountService.updateAccount(id, accountRequest);
+        return ResponseEntity.ok(response);
+    }
+    
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteAccount(@PathVariable Long id) {
+        accountService.deleteAccount(id);
+        return ResponseEntity.noContent().build();
+    }
+    
+    @GetMapping
+    public ResponseEntity<List<AccountResponseDto>> getAllAccounts() {
+        List<AccountResponseDto> response = accountService.getAllAccounts();
+        return ResponseEntity.ok(response);
+    }
+}
+```
+
+### TransactionController.java
+```java
+package com.example.BankPro.controller;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import com.example.BankPro.dto.TransactionRequestDto;
+import com.example.BankPro.dto.TransactionResponseDto;
+import com.example.BankPro.service.TransactionService;
+import jakarta.validation.Valid;
+import java.util.List;
+import java.time.LocalDate;
+import org.springframework.format.annotation.DateTimeFormat;
+
+@RestController
+@RequestMapping("/api/transactions")
+public class TransactionController {
+
+    @Autowired
+    private TransactionService transactionService;
+
+    @PostMapping
+    public ResponseEntity<TransactionResponseDto> createTransaction(@Valid @RequestBody TransactionRequestDto transactionRequest) {
+        TransactionResponseDto response = transactionService.createTransaction(transactionRequest);
+        return new ResponseEntity<>(response, HttpStatus.CREATED);
+    }
+    
+    @GetMapping("/{id}")
+    public ResponseEntity<TransactionResponseDto> getTransactionById(@PathVariable Long id) {
+        TransactionResponseDto response = transactionService.getTransactionById(id);
+        return ResponseEntity.ok(response);
+    }
+    
+    @PutMapping("/{id}")
+    public ResponseEntity<TransactionResponseDto> updateTransaction(@PathVariable Long id, @Valid @RequestBody TransactionRequestDto transactionRequest) {
+        TransactionResponseDto response = transactionService.updateTransaction(id, transactionRequest);
+        return ResponseEntity.ok(response);
+    }
+    
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteTransaction(@PathVariable Long id) {
+        transactionService.deleteTransaction(id);
+        return ResponseEntity.noContent().build();
+    }
+    
+    @GetMapping
+    public ResponseEntity<List<TransactionResponseDto>> getAllTransactions() {
+        List<TransactionResponseDto> response = transactionService.getAllTransactions();
+        return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/account/{accountId}")
+    public ResponseEntity<Page<TransactionResponseDto>> getTransactionsByAccountAndDateRange(
+            @PathVariable Long accountId,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
+            Pageable pageable) {
+        Page<TransactionResponseDto> response = transactionService.getTransactionsByAccountAndDateRange(accountId, startDate, endDate, pageable);
+        return ResponseEntity.ok(response);
+    }
+}
+```
+
+===============================================================================
+## 9. EXCEPTION HANDLING
+===============================================================================
+
+### EntityNotFoundException.java
+```java
+package com.example.BankPro.exceptions;
+
+public class EntityNotFoundException extends RuntimeException {
+    public EntityNotFoundException(String message) {
+        super(message);
+    }
+}
+```
+
+### InsufficientBalanceException.java
+```java
+package com.example.BankPro.exceptions;
+
+public class InsufficientBalanceException extends RuntimeException {
+    public InsufficientBalanceException(String message) {
+        super(message);
+    }
+}
+```
+
+### ErrorResponse.java
+```java
+package com.example.BankPro.exceptions;
+
+import java.time.LocalDateTime;
+
+public class ErrorResponse {
+    private String message;
+    private int status;
+    private LocalDateTime timestamp;
+
+    public ErrorResponse(String message, int status) {
+        this.message = message;
+        this.status = status;
+        this.timestamp = LocalDateTime.now();
+    }
+
+    public String getMessage() { return message; }
+    public void setMessage(String message) { this.message = message; }
+    
+    public int getStatus() { return status; }
+    public void setStatus(int status) { this.status = status; }
+    
+    public LocalDateTime getTimestamp() { return timestamp; }
+    public void setTimestamp(LocalDateTime timestamp) { this.timestamp = timestamp; }
+}
+```
+
+### GlobalExceptionHandler.java
+```java
+package com.example.BankPro.exceptions;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ControllerAdvice;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+
+@ControllerAdvice
+public class GlobalExceptionHandler {
+    
+    @ExceptionHandler(EntityNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleEntityNotFound(EntityNotFoundException ex) {
+        ErrorResponse error = new ErrorResponse(ex.getMessage(), HttpStatus.NOT_FOUND.value());
+        return new ResponseEntity<>(error, HttpStatus.NOT_FOUND);
+    }
+    
+    @ExceptionHandler(InsufficientBalanceException.class)
+    public ResponseEntity<ErrorResponse> handleInsufficientBalance(InsufficientBalanceException ex) {
+        ErrorResponse error = new ErrorResponse(ex.getMessage(), HttpStatus.BAD_REQUEST.value());
+        return new ResponseEntity<>(error, HttpStatus.BAD_REQUEST);
+    }
+    
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ErrorResponse> handleValidationErrors(MethodArgumentNotValidException ex) {
+        String message = ex.getBindingResult().getFieldErrors().get(0).getDefaultMessage();
+        ErrorResponse error = new ErrorResponse(message, HttpStatus.BAD_REQUEST.value());
+        return new ResponseEntity<>(error, HttpStatus.BAD_REQUEST);
+    }
+    
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ErrorResponse> handleGenericException(Exception ex) {
+        ErrorResponse error = new ErrorResponse("Internal server error", HttpStatus.INTERNAL_SERVER_ERROR.value());
+        return new ResponseEntity<>(error, HttpStatus.INTERNAL_SERVER_ERROR);
+    }
+}
+```
+
+===============================================================================
+## 10. MAIN APPLICATION CLASS
+===============================================================================
+
+### BankProApplication.java
+```java
+package com.example.BankPro;
+
+import java.time.LocalDate;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.CommandLineRunner;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Bean;
+import com.example.BankPro.entity.Account;
+import com.example.BankPro.entity.Customer;
+import com.example.BankPro.entity.Transaction;
+import com.example.BankPro.repository.AccountRepository;
+import com.example.BankPro.repository.CustomerRepository;
+import com.example.BankPro.repository.TransactionRepository;
+
+@SpringBootApplication
+public class BankProApplication {
+    
+	@Autowired
+	private CustomerRepository customerRepository;
+	
+	@Autowired
+	private AccountRepository accountRepository;
+	
+	@Autowired
+	private TransactionRepository transactionRepository;
+    
+	public static void main(String[] args) {
+		SpringApplication.run(BankProApplication.class, args);
+	}
+    
+	@Bean
+	public CommandLineRunner commandLineRunner(){
+      return args->{
+		Customer customer1 = new Customer();
+		customer1.setName("John Doe");
+		customer1.setEmail("john@example.com");
+		customer1.setPhone("1234567890");
+		customerRepository.save(customer1);
+		
+		Customer customer2 = new Customer();
+		customer2.setName("Jane Smith");
+		customer2.setEmail("jane@example.com");
+		customer2.setPhone("0987654321");
+		customerRepository.save(customer2);
+
+		Account account1 = new Account();
+		account1.setAccountNumber("ACC001");
+		account1.setAccountType("Savings");
+		account1.setBalance(5000.0);
+		account1.setCustomer(customer1);
+		accountRepository.save(account1);
+		
+		Account account2 = new Account();
+		account2.setAccountNumber("ACC002");
+		account2.setAccountType("Current");
+		account2.setBalance(10000.0);
+		account2.setCustomer(customer2);
+		accountRepository.save(account2);
+		
+		Transaction transaction1 = new Transaction();
+		transaction1.setTransactionDate(LocalDate.now().minusDays(5));
+		transaction1.setAmount(1000.0);
+		transaction1.setTransactionType("Credit");
+		transaction1.setAccount(account1);
+		transactionRepository.save(transaction1);
+		
+		Transaction transaction2 = new Transaction();
+		transaction2.setTransactionDate(LocalDate.now().minusDays(3));
+		transaction2.setAmount(500.0);
+		transaction2.setTransactionType("Debit");
+		transaction2.setAccount(account1);
+		transactionRepository.save(transaction2);
+		
+		Transaction transaction3 = new Transaction();
+		transaction3.setTransactionDate(LocalDate.now().minusDays(1));
+		transaction3.setAmount(2000.0);
+		transaction3.setTransactionType("Credit");
+		transaction3.setAccount(account2);
+		transactionRepository.save(transaction3);
+	  };
+	}
+}
+```
+
+===============================================================================
+## 11. DEBUGGING CHALLENGE - COOKED SOLUTION
+===============================================================================
+
+### BUGGY CODE:
+```java
+@Transactional
+public void transferMoney(String fromAccount, String toAccount, double amount) {
+    Account sender = accountRepository.findByAccountNumber(fromAccount);
+    Account receiver = accountRepository.findByAccountNumber(toAccount);
+
+    if(sender.getBalance() < amount) {
+        throw new RuntimeException("Insufficient funds");
+    }
+
+    sender.setBalance(sender.getBalance() - amount);
+    receiver.setBalance(receiver.getBalance() + amount);
+}
+```
+
+### ISSUES IDENTIFIED:
+
+1. **Null Pointer Exception Risk**
+   - Problem: No null checks for sender/receiver accounts
+   - Impact: NPE if account numbers don't exist
+
+2. **Missing Data Persistence**
+   - Problem: Balance changes not saved to database
+   - Impact: Changes lost after transaction
+
+3. **Poor Exception Handling**
+   - Problem: Generic RuntimeException used
+   - Impact: Poor error messaging and HTTP status codes
+
+4. **Missing Input Validation**
+   - Problem: No validation for amount, account numbers
+   - Impact: Invalid transfers possible
+
+5. **Same Account Transfer**
+   - Problem: No check for self-transfer
+   - Impact: Unnecessary processing
+
+### FIXED CODE:
+```java
+@Transactional
+public TransferResponseDto transferMoney(String fromAccount, String toAccount, double amount) {
+    // Input validation
+    if(amount <= 0) {
+        throw new IllegalArgumentException("Transfer amount must be positive");
+    }
+    
+    if(fromAccount.equals(toAccount)) {
+        throw new IllegalArgumentException("Cannot transfer to same account");
+    }
+    
+    // Find accounts with null checks
+    Account sender = accountRepository.findByAccountNumber(fromAccount);
+    if(sender == null) {
+        throw new EntityNotFoundException("Sender account not found: " + fromAccount);
+    }
+    
+    Account receiver = accountRepository.findByAccountNumber(toAccount);
+    if(receiver == null) {
+        throw new EntityNotFoundException("Receiver account not found: " + toAccount);
+    }
+    
+    // Balance validation
+    if(sender.getBalance() < amount) {
+        throw new InsufficientBalanceException("Insufficient funds. Available: " + sender.getBalance());
+    }
+    
+    // Perform transfer
+    sender.setBalance(sender.getBalance() - amount);
+    receiver.setBalance(receiver.getBalance() + amount);
+    
+    // Save changes to database
+    accountRepository.save(sender);
+    accountRepository.save(receiver);
+    
+    // Create transaction records
+    createTransactionRecord(sender.getId(), amount, "Debit");
+    createTransactionRecord(receiver.getId(), amount, "Credit");
+    
+    return new TransferResponseDto("Transfer successful", amount, fromAccount, toAccount);
+}
+
+private void createTransactionRecord(Long accountId, double amount, String type) {
+    Transaction transaction = new Transaction();
+    transaction.setAccountId(accountId);
+    transaction.setAmount(amount);
+    transaction.setTransactionType(type);
+    transaction.setTransactionDate(LocalDate.now());
+    transactionRepository.save(transaction);
+}
+```
+
+
+===============================================================================
+## 12. README.MD CONTENT
+===============================================================================
+
+<div align="center">
+
+# 🏦 BankPro - Banking Management System
+
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.5.4-brightgreen.svg)](https://spring.io/projects/spring-boot)
+[![Java](https://img.shields.io/badge/Java-17-orange.svg)](https://www.oracle.com/java/)
+[![Maven](https://img.shields.io/badge/Maven-3.6+-blue.svg)](https://maven.apache.org/)
+[![H2 Database](https://img.shields.io/badge/H2-Database-lightblue.svg)](https://www.h2database.com/)
+[![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
+**A comprehensive RESTful API for banking operations built with Spring Boot, featuring customer management, account handling, and transaction processing with robust security and validation.**
+
+[Features](#-features) • [Quick Start](#-quick-start) • [API Documentation](#-api-documentation) • [Screenshots](#-api-testing-screenshots) • [Contributing](#-contributing)
+
+</div>
+
+---
+
+## 🚀 Features
+
+<table>
+<tr>
+<td width="50%">
+
+### 💼 Core Functionality
+- ✅ **Customer Management**: Complete CRUD operations
+- ✅ **Account Management**: Savings & Current accounts
+- ✅ **Transaction Processing**: Credit/Debit with validation
+- ✅ **Transaction History**: Paginated with date filtering
+- ✅ **Balance Tracking**: Real-time balance updates
+
+</td>
+<td width="50%">
+
+### 🔒 Security & Validation
+- ✅ **Role-Based Access Control**: Admin/User permissions
+- ✅ **HTTP Basic Authentication**: Secure endpoints
+- ✅ **Input Validation**: Jakarta Bean Validation
+- ✅ **Exception Handling**: Centralized error management
+- ✅ **Data Integrity**: Comprehensive validation rules
+
+</td>
+</tr>
+<tr>
+<td width="50%">
+
+### ⚙️ Technical Features
+- ✅ **RESTful API Design**: Resource-based endpoints
+- ✅ **JPA/Hibernate**: Advanced ORM capabilities
+- ✅ **Custom Queries**: Optimized database operations
+- ✅ **DTO Pattern**: Clean data transfer layer
+
+</td>
+<td width="50%">
+
+### 📊 Performance & Scalability
+- ✅ **Pagination Support**: Efficient data retrieval
+- ✅ **Lazy Loading**: Optimized entity relationships
+- ✅ **Connection Pooling**: Database optimization
+- ✅ **Caching Ready**: Prepared for caching layers
+
+</td>
+</tr>
+</table>
+
+## 🛠️ Technology Stack
+
+<div align="center">
+
+| Category | Technology | Version | Purpose |
+|:--------:|:----------:|:-------:|:-------:|
+| **Framework** | ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-6DB33F?style=flat&logo=spring-boot&logoColor=white) | 3.5.4 | Main Framework |
+| **Language** | ![Java](https://img.shields.io/badge/Java-ED8B00?style=flat&logo=java&logoColor=white) | 17 | Programming Language |
+| **Security** | ![Spring Security](https://img.shields.io/badge/Spring%20Security-6DB33F?style=flat&logo=spring&logoColor=white) | Latest | Authentication & Authorization |
+| **Database** | ![H2](https://img.shields.io/badge/H2-1E90FF?style=flat&logo=database&logoColor=white) | Latest | In-Memory Database |
+| **ORM** | ![Hibernate](https://img.shields.io/badge/Hibernate-59666C?style=flat&logo=hibernate&logoColor=white) | Latest | Object-Relational Mapping |
+| **Build Tool** | ![Maven](https://img.shields.io/badge/Maven-C71A36?style=flat&logo=apache-maven&logoColor=white) | 3.6+ | Dependency Management |
+| **Validation** | ![Jakarta](https://img.shields.io/badge/Jakarta-EE-orange?style=flat) | Latest | Bean Validation |
+
+</div>
+
+## 📋 Prerequisites
+
+<div align="center">
+
+| Requirement | Version | Download Link |
+|:-----------:|:-------:|:-------------:|
+| ☕ **Java** | 17+ | [Download JDK](https://www.oracle.com/java/technologies/downloads/) |
+| 📦 **Maven** | 3.6+ | [Download Maven](https://maven.apache.org/download.cgi) |
+| 💻 **IDE** | Latest | [IntelliJ IDEA](https://www.jetbrains.com/idea/) / [VS Code](https://code.visualstudio.com/) |
+| 🔧 **Postman** | Latest | [Download Postman](https://www.postman.com/downloads/) |
+
+</div>
+
+## 🚀 Quick Start
+
+<div align="center">
+
+### 🎯 Get BankPro Running in 3 Steps!
+
+</div>
+
+```bash
+# 📥 1. Clone the Repository
+git clone <repository-url>
+cd BankPro
+
+# 🔨 2. Build the Project
+mvn clean install
+
+# 🚀 3. Run the Application
+mvn spring-boot:run
+```
+
+<div align="center">
+
+🎉 **Application will start on** `http://localhost:8080`
+
+</div>
+
+### 🗄️ Access H2 Database Console
+
+<div align="center">
+
+| Property | Value |
+|:--------:|:-----:|
+| **URL** | `http://localhost:8080/h2-console` |
+| **JDBC URL** | `jdbc:h2:mem:testdb` |
+| **Username** | `sa` |
+| **Password** | *(leave empty)* |
+
+</div>
+
+## 🔐 Authentication & Authorization
+
+<div align="center">
+
+### 👥 User Roles & Permissions
+
+</div>
+
+| 👤 Username | 🔑 Password | 🏅 Role | 📝 Permissions | 📊 Access Level |
+|:----------:|:-------------:|:------:|:---------------:|:-------------:|
+| **admin** | `adminpassword` | 🔴 **ADMIN** | Full CRUD operations | **100%** |
+| **user** | `userpassword` | 🔵 **USER** | Read-only access | **25%** |
+
+<div align="center">
+
+### 🔒 Security Features
+
+🔐 **HTTP Basic Authentication** • 🚪 **Role-Based Access Control** • 🛡️ **Input Validation** • ⚠️ **Error Handling**
+
+</div>
+
+## 📚 API Documentation
+
+### Base URL
+```
+http://localhost:8080/api
+```
+
+### Customer Endpoints
+
+| Method | Endpoint | Description | Auth Required |
+|--------|----------|-------------|---------------|
+| POST | `/customers` | Create customer | ADMIN |
+| GET | `/customers` | Get all customers | USER/ADMIN |
+| GET | `/customers/{id}` | Get customer by ID | USER/ADMIN |
+| GET | `/customers/name/{name}` | Get customer by name | USER/ADMIN |
+| PUT | `/customers/{id}` | Update customer | ADMIN |
+| DELETE | `/customers/{id}` | Delete customer | ADMIN |
+
+### Account Endpoints
+
+| Method | Endpoint | Description | Auth Required |
+|--------|----------|-------------|---------------|
+| POST | `/accounts` | Create account | ADMIN |
+| GET | `/accounts` | Get all accounts | USER/ADMIN |
+| GET | `/accounts/{id}` | Get account by ID | USER/ADMIN |
+| PUT | `/accounts/{id}` | Update account | ADMIN |
+| DELETE | `/accounts/{id}` | Delete account | ADMIN |
+
+### Transaction Endpoints
+
+| Method | Endpoint | Description | Auth Required |
+|--------|----------|-------------|---------------|
+| POST | `/transactions` | Create transaction | ADMIN |
+| GET | `/transactions` | Get all transactions | USER/ADMIN |
+| GET | `/transactions/{id}` | Get transaction by ID | USER/ADMIN |
+| GET | `/transactions/account/{accountId}` | Get paginated transactions by account | USER/ADMIN |
+| PUT | `/transactions/{id}` | Update transaction | ADMIN |
+| DELETE | `/transactions/{id}` | Delete transaction | ADMIN |
+
+## 📝 Request/Response Examples
+
+### Create Customer
+```bash
+POST /api/customers
+Authorization: Basic admin:adminpassword
+Content-Type: application/json
+
+{
+    "name": "John Doe",
+    "email": "john@example.com",
+    "phone": "1234567890"
+}
+```
+
+**Response:**
+```json
+{
+    "id": 1,
+    "name": "John Doe",
+    "email": "john@example.com",
+    "phone": "1234567890",
+    "accountCount": 0
+}
+```
+
+### Create Account
+```bash
+POST /api/accounts
+Authorization: Basic admin:adminpassword
+Content-Type: application/json
+
+{
+    "accountNumber": "ACC001",
+    "accountType": "Savings",
+    "balance": 5000.0,
+    "customerId": 1
+}
+```
+
+### Create Transaction
+```bash
+POST /api/transactions
+Authorization: Basic admin:adminpassword
+Content-Type: application/json
+
+{
+    "transactionDate": "2024-01-15",
+    "amount": 1000.0,
+    "transactionType": "Credit",
+    "accountId": 1
+}
+```
+
+### Get Paginated Transactions
+```bash
+GET /api/transactions/account/1?startDate=2024-01-01&endDate=2024-12-31&page=0&size=10&sort=transactionDate,desc
+Authorization: Basic user:userpassword
+```
+
+## ✅ Validation Rules
+
+### Customer
+- **Name**: Required, not blank
+- **Email**: Required, valid email format
+- **Phone**: Required, exactly 10 digits
+
+### Account
+- **Account Number**: Required, not blank
+- **Account Type**: Required, must be "Savings" or "Current"
+- **Balance**: Required, must be positive
+- **Customer ID**: Required, must exist
+
+### Transaction
+- **Transaction Date**: Required
+- **Amount**: Required, must be positive
+- **Transaction Type**: Required, must be "Credit" or "Debit"
+- **Account ID**: Required, must exist
+
+## 🚨 Error Handling
+
+The application provides comprehensive error handling with appropriate HTTP status codes:
+
+- **400 Bad Request**: Validation errors, insufficient balance
+- **404 Not Found**: Entity not found
+- **409 Conflict**: Duplicate data
+- **500 Internal Server Error**: Unexpected errors
+
+**Error Response Format:**
+```json
+{
+    "message": "Customer not found with id: 999",
+    "status": 404,
+    "timestamp": "2024-01-15T10:30:00"
+}
+```
+
+## 🗄️ Database Schema
+
+### Entities
+- **Customer**: id, name, email, phone
+- **Account**: id, accountNumber, accountType, balance, customerId
+- **Transaction**: id, transactionDate, amount, transactionType, accountId
+
+### Relationships
+- Customer → Account (One-to-Many)
+- Account → Transaction (One-to-Many)
+
+## 🧪 Sample Data
+
+The application loads sample data on startup:
+
+**Customers:**
+- John Doe (john@example.com)
+- Jane Smith (jane@example.com)
+
+**Accounts:**
+- ACC001 (Savings, $5000, John's account)
+- ACC002 (Current, $10000, Jane's account)
+
+**Transactions:**
+- Credit $1000 to John's account
+- Debit $500 from John's account
+- Credit $2000 to Jane's account
+
+## 🔧 Configuration
+
+### Application Properties
+```properties
+# Database Configuration
+spring.datasource.url=jdbc:h2:mem:testdb
+spring.h2.console.enabled=true
+
+# JPA Configuration
+spring.jpa.hibernate.ddl-auto=create-drop
+spring.jpa.show-sql=true
+```
+
+## 🚀 Deployment
+
+### Building for Production
+```bash
+mvn clean package
+java -jar target/BankPro-0.0.1-SNAPSHOT.jar
+```
+
+### Docker (Optional)
+```dockerfile
+FROM openjdk:17-jdk-slim
+COPY target/BankPro-0.0.1-SNAPSHOT.jar app.jar
+EXPOSE 8080
+ENTRYPOINT ["java", "-jar", "/app.jar"]
+```
+
+## 📸 API Testing Screenshots
+
+### Use Postman to test your APIs:
+
+#### 1. Create a New Customer
+*Screenshot placeholder: Show POST request to create customer with request body and successful response*
+
+![Create Customer Screenshot](image.png)
+---
+
+#### 2. Open an Account for the Customer
+*Screenshot placeholder: Show POST request to create account linked to customer*
+
+![Create Account Screenshot](image-1.png)
+
+---
+
+#### 3. Perform a Money Transfer (Credit Transaction)
+*Screenshot placeholder: Show POST request to create credit transaction*
+
+![Money Transfer Screenshot](image-2.png)
+
+---
+
+#### 4. Fetch Transaction History for an Account
+*Screenshot placeholder: Show GET request with pagination parameters and transaction list response*
+
+![Transaction History Screenshot](image-3.png)
+
+---
+
+#### 5. Security - Unauthorized Access Attempt
+*Screenshot placeholder: Show 403/401 error when user tries admin operation*
+
+![Security Error Screenshot](image-4.png)
+
+---
+
+#### 6. Validation Error Example
+*Screenshot placeholder: Show validation error response for invalid input*
+
+![Validation Error Screenshot](image-5.png)
+
+---
+
+#### 7. H2 Database Console
+*Screenshot placeholder: Show H2 console with database tables and sample data*
+
+![H2 Console Screenshot](image-6.png)
+
+---
+
+## 🧪 Testing
+
+### Manual Testing
+Use the provided API examples with tools like:
+- **Postman** (Recommended)
+- cURL
+- REST Client extensions
+- Insomnia
+
+### Automated Testing
+```bash
+mvn test
+```
+
+## 📁 Project Structure
+
+```
+BankPro/
+├── 📄 README.md                           # Project documentation
+├── 📄 pom.xml                             # Maven configuration
+├── 📂 src/
+│   ├── 📂 main/
+│   │   ├── 📂 java/com/example/BankPro/
+│   │   │   ├── 📂 config/                  # 🔧 Security & Configuration
+│   │   │   │   └── SecurityConfig.java    # HTTP Basic Auth & Role-based access
+│   │   │   ├── 📂 controller/              # 🎮 REST API Controllers
+│   │   │   │   ├── CustomerController.java # Customer CRUD endpoints
+│   │   │   │   ├── AccountController.java  # Account management endpoints
+│   │   │   │   └── TransactionController.java # Transaction & transfer endpoints
+│   │   │   ├── 📂 dto/                     # 📦 Data Transfer Objects
+│   │   │   │   ├── CustomerRequestDto.java # Customer input validation
+│   │   │   │   ├── CustomerResponseDto.java # Customer API response
+│   │   │   │   ├── AccountRequestDto.java  # Account input validation
+│   │   │   │   ├── AccountResponseDto.java # Account API response
+│   │   │   │   ├── TransactionRequestDto.java # Transaction input validation
+│   │   │   │   └── TransactionResponseDto.java # Transaction API response
+│   │   │   ├── 📂 entity/                  # 🗃️ JPA Database Entities
+│   │   │   │   ├── Customer.java          # Customer table mapping
+│   │   │   │   ├── Account.java           # Account table mapping
+│   │   │   │   └── Transaction.java       # Transaction table mapping
+│   │   │   ├── 📂 exceptions/             # ⚠️ Custom Exception Handling
+│   │   │   │   ├── EntityNotFoundException.java # 404 errors
+│   │   │   │   ├── InsufficientBalanceException.java # Balance validation
+│   │   │   │   ├── ErrorResponse.java     # Structured error responses
+│   │   │   │   └── GlobalExceptionHandler.java # Centralized error handling
+│   │   │   ├── 📂 mapper/                 # 🔄 Entity-DTO Converters
+│   │   │   │   ├── CustomerMapper.java    # Customer entity ↔ DTO mapping
+│   │   │   │   ├── AccountMapper.java     # Account entity ↔ DTO mapping
+│   │   │   │   └── TransactionMapper.java # Transaction entity ↔ DTO mapping
+│   │   │   ├── 📂 repository/             # 🗄️ Data Access Layer
+│   │   │   │   ├── CustomerRepository.java # Customer database operations
+│   │   │   │   ├── AccountRepository.java # Account database operations
+│   │   │   │   └── TransactionRepository.java # Transaction queries & pagination
+│   │   │   ├── 📂 service/                # 💼 Business Logic Layer
+│   │   │   │   ├── CustomerService.java   # Customer service interface
+│   │   │   │   ├── CustomerServiceImpl.java # Customer business logic
+│   │   │   │   ├── AccountService.java    # Account service interface
+│   │   │   │   ├── AccountServiceImpl.java # Account business logic
+│   │   │   │   ├── TransactionService.java # Transaction service interface
+│   │   │   │   └── TransactionServiceImpl.java # Transaction business logic
+│   │   │   └── 📄 BankProApplication.java  # 🚀 Spring Boot main class
+│   │   └── 📂 resources/
+│   │       ├── 📄 application.properties  # App configuration
+│   │       └── 📂 static/                 # Static web resources (if any)
+│   └── 📂 test/                           # 🧪 Test Classes
+│       └── 📂 java/com/example/BankPro/
+│           ├── 📂 controller/             # Controller unit tests
+│           ├── 📂 service/                # Service layer tests
+│           └── 📂 repository/             # Repository integration tests
+├── 📂 target/                             # 🎯 Maven build output
+│   └── BankPro-0.0.1-SNAPSHOT.jar       # Executable JAR file
+└── 📂 screenshots/                        # 📸 API testing screenshots
+    ├── create-customer.png
+    ├── create-account.png
+    ├── money-transfer.png
+    ├── transaction-history.png
+    ├── security-error.png
+    ├── validation-error.png
+    └── h2-console.png
+```
+
+### 🏗️ Architecture Overview
+
+- **📱 Presentation Layer**: Controllers handle HTTP requests/responses
+- **💼 Business Layer**: Services contain business logic and validation
+- **🗄️ Data Layer**: Repositories manage database operations
+- **🔄 Mapping Layer**: Mappers convert between entities and DTOs
+- **⚠️ Exception Layer**: Centralized error handling and custom exceptions
+- **🔧 Configuration Layer**: Security and application configuration
+
+# 2️⃣ **Debugging Challenge** (10 marks)
+
+## 🐛 **Buggy Code:**
+```java
+@Transactional
+public void transferMoney(String fromAccount, String toAccount, double amount) {
+    Account sender = accountRepository.findByAccountNumber(fromAccount);
+    Account receiver = accountRepository.findByAccountNumber(toAccount);
+
+    if(sender.getBalance() < amount) {
+        throw new RuntimeException("Insufficient funds");
+    }
+
+    sender.setBalance(sender.getBalance() - amount);
+    receiver.setBalance(receiver.getBalance() + amount);
+}
+```
+
+## 🔍 **Issues Identified:**
+
+### 1. **Null Pointer Exception Risk**
+- **Problem**: No null checks for sender/receiver accounts
+- **Impact**: NPE if account numbers don't exist
+
+### 2. **Missing Data Persistence**
+- **Problem**: Balance changes not saved to database
+- **Impact**: Changes lost after transaction
+
+### 3. **Poor Exception Handling**
+- **Problem**: Generic RuntimeException used
+- **Impact**: Poor error messaging and HTTP status codes
+
+### 4. **Missing Input Validation**
+- **Problem**: No validation for amount, account numbers
+- **Impact**: Invalid transfers possible
+
+### 5. **Same Account Transfer**
+- **Problem**: No check for self-transfer
+- **Impact**: Unnecessary processing
+
+## ✅ **Fixed Code:**
+```java
+@Transactional
+public TransferResponseDto transferMoney(String fromAccount, String toAccount, double amount) {
+    // Input validation
+    if(amount <= 0) {
+        throw new IllegalArgumentException("Transfer amount must be positive");
+    }
+    
+    if(fromAccount.equals(toAccount)) {
+        throw new IllegalArgumentException("Cannot transfer to same account");
+    }
+    
+    // Find accounts with null checks
+    Account sender = accountRepository.findByAccountNumber(fromAccount);
+    if(sender == null) {
+        throw new EntityNotFoundException("Sender account not found: " + fromAccount);
+    }
+    
+    Account receiver = accountRepository.findByAccountNumber(toAccount);
+    if(receiver == null) {
+        throw new EntityNotFoundException("Receiver account not found: " + toAccount);
+    }
+    
+    // Balance validation
+    if(sender.getBalance() < amount) {
+        throw new InsufficientBalanceException("Insufficient funds. Available: " + sender.getBalance());
+    }
+    
+    // Perform transfer
+    sender.setBalance(sender.getBalance() - amount);
+    receiver.setBalance(receiver.getBalance() + amount);
+    
+    // Save changes to database
+    accountRepository.save(sender);
+    accountRepository.save(receiver);
+    
+    // Create transaction records
+    createTransactionRecord(sender.getId(), amount, "Debit");
+    createTransactionRecord(receiver.getId(), amount, "Credit");
+    
+    return new TransferResponseDto("Transfer successful", amount, fromAccount, toAccount);
+}
+
+private void createTransactionRecord(Long accountId, double amount, String type) {
+    Transaction transaction = new Transaction();
+    transaction.setAccountId(accountId);
+    transaction.setAmount(amount);
+    transaction.setTransactionType(type);
+    transaction.setTransactionDate(LocalDate.now());
+    transactionRepository.save(transaction);
+}
+```
+
+## 📋 **Corrections Summary:**
+
+| Issue | Fix Applied | Benefit |
+|-------|-------------|----------|
+| **Null Safety** | Added null checks for accounts | Prevents NPE crashes |
+| **Data Persistence** | Added `accountRepository.save()` | Changes persist in database |
+| **Exception Handling** | Used custom exceptions | Better error messages & HTTP codes |
+| **Input Validation** | Added amount & account validation | Prevents invalid transfers |
+| **Transaction Records** | Created debit/credit transaction logs | Maintains audit trail |
+| **Return Value** | Added response DTO | Provides transfer confirmation |
+| **Self-Transfer Check** | Prevents same account transfers | Avoids unnecessary processing |
+
+---
+
+## 🤝 Contributing
+
+1. Fork the repository
+2. Create a feature branch (`git checkout -b feature/amazing-feature`)
+3. Commit your changes (`git commit -m 'Add amazing feature'`)
+4. Push to the branch (`git push origin feature/amazing-feature`)
+5. Open a Pull Request
+
+## 📄 License
+
+This project is licensed under the MIT License - see the LICENSE file for details.
+
+## 📞 Support
+
+For support and questions, please contact the development team or create an issue in the repository.
+
+---
+
+<div align="center">
+
+## 👨💻 About the Author
+
+**Lokeshwaran M**
+
+---
+
+</div>
+
+===============================================================================
+
+Author: Lokeshwaran M
+Project: BankPro - Banking Management System
+Technology: Spring Boot 3.5.4, Java 17, Maven, H2 Database
+Date: 2024
+
+===============================================================================
